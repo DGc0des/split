@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "splitapp",
+    "name": "SplitApp",
     "slug": "splitapp",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,7 +8,7 @@
     "scheme": "splitapp",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
