@@ -1,5 +1,5 @@
 import { Stack, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -9,6 +9,10 @@ import {
   Text,
   View,
 } from 'react-native';
+// The Animated-based Swipeable, not ReanimatedSwipeable: Reanimated's worklet
+// transform has never been exercised in this app, and a misconfigured one would
+// fail at runtime on the app's main screen. This one needs no babel plugin.
+import Swipeable from 'react-native-gesture-handler/Swipeable';
 
 import { AppButton, Avatar, Card, Chip, EmptyState, ErrorText, TextField } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -105,25 +109,27 @@ export default function GroupsScreen() {
     }
   }
 
-  async function onLongPressGroup(group: GroupRow) {
-    if (group.created_by === userId) {
-      const ok = await confirmAsync(
-        'Delete group?',
-        `"${group.name}" and all its expenses will be deleted for everyone. This cannot be undone.`,
-      );
-      if (!ok) return;
-      const { error } = await supabase.from('groups').delete().eq('id', group.id);
-      if (error) setListError(friendlyDbError(error.message));
-    } else {
-      const ok = await confirmAsync('Leave group?', `You will leave "${group.name}".`);
-      if (!ok) return;
-      const { error } = await supabase
-        .from('group_members')
-        .delete()
-        .eq('group_id', group.id)
-        .eq('user_id', userId);
-      if (error) setListError(friendlyDbError(error.message));
-    }
+  /**
+   * Whether walking out of this group takes the group with it. Only real
+   * accounts count — a group of one user plus hand-typed guests has nobody left
+   * to look after it, which is also the "created a group and added people who
+   * don't have the app" case.
+   */
+  function isLastUser(group: GroupRow) {
+    return !group.group_members.some((m) => m.user_id && m.user_id !== userId);
+  }
+
+  async function leaveOrDeleteGroup(group: GroupRow) {
+    const deleting = isLastUser(group);
+    const ok = await confirmAsync(
+      deleting ? 'Delete group?' : 'Leave group?',
+      deleting
+        ? `"${group.name}" and all its expenses will be permanently deleted. You're the only one here with the app, so nobody else can keep it. This cannot be undone.`
+        : `You'll be removed from "${group.name}". Your share of past expenses stays with the group, and the others keep it.`,
+    );
+    if (!ok) return;
+    const { error } = await supabase.rpc('leave_group', { p_group_id: group.id });
+    if (error) setListError(friendlyDbError(error.message));
     fetchGroups();
   }
 
@@ -150,29 +156,33 @@ export default function GroupsScreen() {
           <ActivityIndicator style={{ marginTop: Spacing.xl }} color={Colors.primary} />
         ) : groups.length === 0 ? (
           <EmptyState
-            emoji="👋"
             title="No groups yet"
             hint="Create a group for your trip, house or dinner — then share its invite code with your friends."
           />
         ) : (
           groups.map((group) => (
-            <Pressable
+            <SwipeToLeaveRow
               key={group.id}
-              onPress={() => router.push(`/group/${group.id}`)}
-              onLongPress={() => onLongPressGroup(group)}
+              deleting={isLastUser(group)}
+              onAction={() => leaveOrDeleteGroup(group)}
             >
-              <Card style={styles.groupRow}>
-                <Avatar id={group.id} name={group.name} size={44} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.groupName}>{group.name}</Text>
-                  <Text style={styles.groupMeta}>
-                    {group.group_members.length}{' '}
-                    {group.group_members.length === 1 ? 'member' : 'members'} · {group.currency}
-                  </Text>
-                </View>
-                <Text style={styles.chevron}>›</Text>
-              </Card>
-            </Pressable>
+              <Pressable
+                onPress={() => router.push(`/group/${group.id}`)}
+                onLongPress={() => leaveOrDeleteGroup(group)}
+              >
+                <Card style={styles.groupRow}>
+                  <Avatar id={group.id} name={group.name} size={44} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.groupName}>{group.name}</Text>
+                    <Text style={styles.groupMeta}>
+                      {group.group_members.length}{' '}
+                      {group.group_members.length === 1 ? 'member' : 'members'} · {group.currency}
+                    </Text>
+                  </View>
+                  <Text style={styles.chevron}>›</Text>
+                </Card>
+              </Pressable>
+            </SwipeToLeaveRow>
           ))
         )}
       </ScrollView>
@@ -243,7 +253,68 @@ export default function GroupsScreen() {
   );
 }
 
+/**
+ * Swiping right pulls the row aside to reveal its exit action. The action is
+ * revealed rather than fired by the swipe itself, so the gesture is always
+ * recoverable — the confirmation is the second gate, not the only one.
+ */
+function SwipeToLeaveRow({
+  deleting,
+  onAction,
+  children,
+}: {
+  deleting: boolean;
+  onAction: () => void;
+  children: ReactNode;
+}) {
+  const row = useRef<Swipeable>(null);
+
+  return (
+    <Swipeable
+      ref={row}
+      friction={2}
+      leftThreshold={48}
+      overshootLeft={false}
+      renderLeftActions={() => (
+        <Pressable
+          onPress={() => {
+            row.current?.close();
+            onAction();
+          }}
+          style={({ pressed }) => [
+            styles.swipeAction,
+            deleting ? styles.swipeActionDelete : styles.swipeActionLeave,
+            pressed && { opacity: 0.75 },
+          ]}
+        >
+          <Text style={styles.swipeActionLabel}>{deleting ? 'Delete' : 'Leave'}</Text>
+        </Pressable>
+      )}
+    >
+      {children}
+    </Swipeable>
+  );
+}
+
 const styles = StyleSheet.create({
+  swipeAction: {
+    width: 96,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: Radius.md,
+    marginRight: Spacing.sm,
+  },
+  swipeActionDelete: {
+    backgroundColor: Colors.red,
+  },
+  swipeActionLeave: {
+    backgroundColor: Colors.textSecondary,
+  },
+  swipeActionLabel: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
   list: {
     padding: Spacing.md,
     gap: Spacing.sm,

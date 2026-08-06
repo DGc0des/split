@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { Colors, Spacing } from '@/constants/theme';
@@ -14,16 +15,20 @@ export default function RootLayout() {
   // SafeAreaProvider must wrap the whole app: screens presented as modals are
   // mounted outside the navigator's own provider, so useSafeAreaInsets() there
   // throws without this.
+  // GestureHandlerRootView must sit above everything for react-native-gesture-handler
+  // to receive touches at all — without it the swipe actions silently do nothing.
   return (
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      {isSupabaseConfigured ? (
-        <AuthProvider>
-          <RootNavigator />
-        </AuthProvider>
-      ) : (
-        <SetupNeeded />
-      )}
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        {isSupabaseConfigured ? (
+          <AuthProvider>
+            <RootNavigator />
+          </AuthProvider>
+        ) : (
+          <SetupNeeded />
+        )}
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -55,7 +60,6 @@ function SetupNeeded() {
 
   return (
     <ScrollView style={{ backgroundColor: Colors.bg }} contentContainerStyle={styles.setup}>
-      <Text style={styles.setupEmoji}>🔧</Text>
       <Text style={styles.setupTitle}>Almost there — connect Supabase</Text>
       <Text style={styles.setupText}>
         1. Create a free project at supabase.com{'\n'}
@@ -75,15 +79,11 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     gap: Spacing.md,
   },
-  setupEmoji: {
-    fontSize: 44,
-    textAlign: 'center',
-  },
   setupTitle: {
     fontSize: 22,
     fontWeight: '700',
+    letterSpacing: -0.4,
     color: Colors.text,
-    textAlign: 'center',
   },
   setupText: {
     fontSize: 15,

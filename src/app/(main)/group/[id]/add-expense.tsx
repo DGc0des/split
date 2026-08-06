@@ -200,7 +200,9 @@ export default function AddExpenseScreen() {
                     style={styles.customInput}
                   />
                 ) : (
-                  <Text style={styles.checkmark}>{isIncluded ? '✓' : '○'}</Text>
+                  <View style={[styles.tick, isIncluded && styles.tickOn]}>
+                    {isIncluded ? <Text style={styles.tickMark}>✓</Text> : null}
+                  </View>
                 )}
               </Pressable>
             );
@@ -246,10 +248,24 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: Colors.text,
   },
-  checkmark: {
-    fontSize: 18,
-    color: Colors.primary,
-    fontWeight: '700',
+  tick: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tickOn: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  tickMark: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '800',
+    lineHeight: 16,
   },
   customInput: {
     minWidth: 90,

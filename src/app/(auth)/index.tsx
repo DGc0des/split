@@ -39,7 +39,6 @@ export default function SignInScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.logo}>💸</Text>
         <Text style={styles.title}>SplitApp</Text>
         <Text style={styles.subtitle}>Split bills with friends, settle up with no drama.</Text>
 
@@ -77,13 +76,10 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     gap: Spacing.md,
   },
-  logo: {
-    fontSize: 56,
-    textAlign: 'center',
-  },
   title: {
-    fontSize: 32,
-    fontWeight: '800',
+    fontSize: 30,
+    fontWeight: '700',
+    letterSpacing: -0.8,
     color: Colors.text,
     textAlign: 'center',
   },
